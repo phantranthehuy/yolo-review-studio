@@ -4,6 +4,9 @@
 const $=id=>document.getElementById(id);
 const NAMES=['2-wheel vehicles','bus','car','truck'];
 const IG={assignments:[],assignmentFile:'',images:new Map(),baseline:new Map(),source:new Map(),reviews:new Map(),issues:[],selected:'',group:'',scope:'main',zoom:1,cx:.5,cy:.5,view:'overlay',bitmap:null,bitmapUrl:'',drag:null,parseError:'',loadSeq:0};
+// IG_VISIBILITY_V3 (uploaded-source-specific; standalone JS, no HTML/CSS changes)
+// Independent overlay visibility for baseline (BL) and source-reviewed (S) labels.
+const igVisibility={baseline:{boxes:true,labels:true},source:{boxes:true,labels:true}};
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const escCSV=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
 const imageExt=/\.(?:png|jpe?g|webp|bmp|gif|avif)$/i;
@@ -166,7 +169,32 @@ function setScope(scope){
 }
 async function readBoxes(file){if(!file)return null;const text=await file.text();return parseIntergroupLabels(file.name,text);}
 function corners(b){const [x,y,w,h]=b.g;return[x-w/2,y-h/2,x+w/2,y+h/2];}
-function drawnBox(ctx,b,W,H,color,dashed,selected=false){const [x1,y1,x2,y2]=corners(b);ctx.save();ctx.strokeStyle=color;ctx.lineWidth=selected?3:1.8;ctx.setLineDash(dashed?[6,4]:[]);ctx.strokeRect(x1*W,y1*H,(x2-x1)*W,(y2-y1)*H);ctx.setLineDash([]);const caption=(dashed?'S':'BL')+b.line;ctx.font='bold 12px system-ui';const tw=ctx.measureText(caption).width+10;const px=Math.max(1,Math.min(W-tw,x1*W)),py=Math.max(15,y1*H);ctx.fillStyle=color;ctx.fillRect(px,py-15,tw,17);ctx.fillStyle='#fff';ctx.fillText(caption,px+5,py-3);ctx.restore();}
+function drawnBox(ctx,b,W,H,color,dashed,visibility,scale){
+ if(!visibility.boxes&&!visibility.labels)return;
+ const [x1,y1,x2,y2]=corners(b);
+ // ctx has already been scaled with image zoom. Convert widths back to image units
+ // so strokes and captions remain readable at all zoom levels.
+ const inv=1/Math.max(0.000001,scale);
+ ctx.save();
+ if(visibility.boxes){
+  ctx.strokeStyle=color;ctx.lineWidth=1.8*inv;
+  ctx.setLineDash(dashed?[6*inv,4*inv]:[]);
+  ctx.strokeRect(x1*W,y1*H,(x2-x1)*W,(y2-y1)*H);
+  ctx.setLineDash([]);
+ }
+ if(visibility.labels){
+  const caption=(dashed?'S':'BL')+b.line+' · '+(NAMES[b.c]||('class '+b.c));
+  const fontSize=12*inv,padding=5*inv,labelHeight=19*inv;
+  ctx.font='700 '+fontSize+'px system-ui';
+  const tw=ctx.measureText(caption).width+2*padding;
+  const px=Math.max(0,Math.min(Math.max(0,W-tw),x1*W));
+  const py=Math.max(labelHeight,Math.min(H,y1*H));
+  ctx.fillStyle=color;ctx.fillRect(px,py-labelHeight,tw,labelHeight);
+  ctx.fillStyle='#fff';ctx.textBaseline='alphabetic';
+  ctx.fillText(caption,px+padding,py-4*inv);
+ }
+ ctx.restore();
+}
 let currentBase=[],currentSource=[],currentDiff=null;
 async function loadImage(id){if(IG.bitmapUrl){URL.revokeObjectURL(IG.bitmapUrl);IG.bitmapUrl='';}IG.bitmap=null;const file=imgOf(id);if(!file)return;
  const url=URL.createObjectURL(file);IG.bitmapUrl=url;const img=new Image();try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('Không mở được ảnh '+id));img.src=url;});if(IG.selected===id)IG.bitmap=img;}catch(e){message(e.message,true);}draw();}
@@ -175,8 +203,11 @@ function paint(ctx,w,h,role){ctx.fillStyle='#111d23';ctx.fillRect(0,0,w,h);if(!I
  const im=IG.bitmap,fit=Math.min(w/im.naturalWidth,h/im.naturalHeight),s=fit*IG.zoom;
  const dw=im.naturalWidth*s,dh=im.naturalHeight*s,x=w/2-IG.cx*dw,y=h/2-IG.cy*dh;
  ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();ctx.drawImage(im,x,y,dw,dh);ctx.translate(x,y);ctx.scale(s,s);
- if(role!=='source')currentBase.forEach(b=>drawnBox(ctx,b,im.naturalWidth,im.naturalHeight,'#03a58f',false));
- if(role!=='baseline')currentSource.forEach(b=>drawnBox(ctx,b,im.naturalWidth,im.naturalHeight,'#ee8a3d',true));ctx.restore();}
+  if(role!=='source'&&(igVisibility.baseline.boxes||igVisibility.baseline.labels))
+   currentBase.forEach(b=>drawnBox(ctx,b,im.naturalWidth,im.naturalHeight,'#03a58f',false,igVisibility.baseline,s));
+  if(role!=='baseline'&&(igVisibility.source.boxes||igVisibility.source.labels))
+   currentSource.forEach(b=>drawnBox(ctx,b,im.naturalWidth,im.naturalHeight,'#ee8a3d',true,igVisibility.source,s));
+  ctx.restore();}
 function draw(){const view=IG.view,split=view==='split';$('igCanvasSecondary').hidden=!split;$('igCanvasPrimary').setAttribute('aria-label',split?'Ảnh với baseline':'Ảnh chồng baseline và nhãn nhóm nguồn');for(const [id,role] of [['igCanvasPrimary',split?'baseline':'both'],['igCanvasSecondary','source']]){const c=$(id);if(c.hidden)continue;const {ctx,w,h}=canvasProjection(c);paint(ctx,w,h,role);}}
 async function openImage(id){if(!id||!allIds().includes(id))return;
  const seq=++IG.loadSeq;IG.selected=id;IG.parseError='';$('igSave').disabled=true;
@@ -225,6 +256,52 @@ $('igImageId').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('igOpen').
 $('igPrev').onclick=()=>{const ids=allIds(),i=ids.indexOf(IG.selected);if(i>0)void openImage(ids[i-1]);};
 $('igNext').onclick=()=>{const ids=allIds(),i=ids.indexOf(IG.selected);if(i<ids.length-1)void openImage(ids[i+1]);};
 $('igView').onchange=e=>{IG.view=e.target.value;draw();};
+
+// The actual repository may format igCanvasGrid differently. Use the canvas element
+// (stable ID) rather than matching the HTML source as text.
+function createIntergroupVisibilityControls(){
+ const primary=$('igCanvasPrimary');
+ if(!primary)throw Error('Không tìm thấy igCanvasPrimary để thêm điều khiển hiển thị.');
+ const canvasWrap=primary.closest('.igCanvasGrid')||primary.parentElement;
+ if(!canvasWrap)throw Error('Không tìm thấy phần tử chứa canvas kiểm tra chéo.');
+ if($('igVisibilityToolbar'))return;
+ const style=el('style');
+ style.id='igVisibilityStyle';
+ style.textContent=`
+ .igVisibilityToolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0 12px;min-width:0}
+ .igVisibilityPanel{box-sizing:border-box;min-width:0;margin:0;padding:10px 12px 12px;border:1px solid var(--border,rgba(125,151,158,.42));border-radius:12px;background:var(--surface,rgba(110,142,154,.06));color:inherit;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+ .igVisibilityPanel legend{padding:0 6px;font-size:13px;font-weight:750;color:inherit}
+ .igVisibilityPanel label{display:inline-flex;align-items:center;gap:8px;cursor:pointer;margin:0;min-height:30px;font-size:13px;line-height:1.45;color:inherit;user-select:none}
+ .igVisibilityPanel input[type=checkbox]{appearance:auto!important;accent-color:#167f8e;width:17px!important;height:17px!important;min-height:0!important;margin:0!important;flex:none!important;cursor:pointer}
+ .igVisibilityPanel input[type=checkbox]:focus-visible{outline:2px solid #1696a5;outline-offset:2px}
+ .igVisibilityDot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+ .igVisibilityDot.before{background:#03a58f}.igVisibilityDot.after{background:#ee8a3d}
+ @media(max-width:700px){.igVisibilityToolbar{grid-template-columns:minmax(0,1fr)}.igVisibilityPanel{padding:9px 10px 11px}}
+ `;
+ document.head.append(style);
+ const toolbar=el('div',undefined,'igVisibilityToolbar');
+ toolbar.id='igVisibilityToolbar';toolbar.setAttribute('role','group');
+ toolbar.setAttribute('aria-label','Bật tắt bounding box và tên nhãn trước và sau');
+ const specs=[
+  {key:'baseline',text:'TRƯỚC · Baseline',dot:'before',prefix:'igBase'},
+  {key:'source',text:'SAU · Nhãn nhóm nguồn đã sửa',dot:'after',prefix:'igSource'}
+ ];
+ for(const spec of specs){
+  const panel=el('fieldset',undefined,'igVisibilityPanel');
+  const legend=el('legend');const dot=el('span',undefined,'igVisibilityDot '+spec.dot);
+  dot.setAttribute('aria-hidden','true');legend.append(dot,document.createTextNode(spec.text));panel.append(legend);
+  for(const [suffix,property,title] of [['Boxes','boxes','Hiện bounding box'],['Labels','labels','Hiện tên nhãn + loại xe']]){
+   const label=el('label');const input=el('input');
+   input.id=spec.prefix+suffix;input.type='checkbox';input.checked=igVisibility[spec.key][property];
+   input.addEventListener('change',()=>{igVisibility[spec.key][property]=input.checked;draw();});
+   label.append(input,document.createTextNode(title));panel.append(label);
+  }
+  toolbar.append(panel);
+ }
+ canvasWrap.parentElement.insertBefore(toolbar,canvasWrap);
+}
+createIntergroupVisibilityControls();
+
 $('igSave').onclick=saveReview;$('igDownload').onclick=downloadReviews;
 $('igZoom').onclick=()=>{IG.zoom=IG.zoom>1?1:2;IG.cx=IG.cy=.5;draw();};
 function zoom(factor){IG.zoom=Math.min(32,Math.max(1,IG.zoom*factor));if(IG.zoom===1)IG.cx=IG.cy=.5;draw();}
