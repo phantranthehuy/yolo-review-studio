@@ -88,7 +88,7 @@ with TemporaryDirectory() as temp:
         data = upload(bundle)
         assert (data['total'], data['owners'], data['cards']) == (120, 10, 10), data
         assert 'G27/assignment_manifest.csv' in data['source']
-        page.locator('label.allocMemberCard').filter(has_text='G27_SV10').locator('input').uncheck()
+        page.get_by_role('checkbox', name='G27_SV10 tham gia', exact=True).uncheck()
         page.locator('#allocPreview').click()
         plan = page.evaluate('window.YoloAllocation.getPlan()')
         assert len(plan['rows']) == 120 and len(plan['transfers']) == 12 and len(plan['active']) == 9
