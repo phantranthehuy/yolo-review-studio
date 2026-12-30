@@ -6,6 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile, ZIP_DEFLATED
 from bs4 import BeautifulSoup
+import os
+
 from playwright.sync_api import sync_playwright
 import csv, hashlib
 
@@ -38,7 +40,7 @@ with TemporaryDirectory() as temp:
     for tag in soup.select('script,link[rel=stylesheet]'):
         tag.decompose()
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(headless=True, executable_path='/usr/bin/chromium', args=['--no-sandbox'])
+        browser = playwright.chromium.launch(headless=True, executable_path=os.environ.get('CHROMIUM_PATH'))
         page = browser.new_page()
         errors = []
         page.on('pageerror', lambda error: errors.append(str(error)))
