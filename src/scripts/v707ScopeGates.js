@@ -1,4 +1,4 @@
-/* v7.0.7 · Chỉ hiển thị workspace kiểm chéo khi có tệp phân công đúng loại. */
+/* v7.0.7 · Show the cross-review workspace only when the assignment file is valid. */
 (function(){
 'use strict';
 const specs=[
@@ -20,7 +20,7 @@ for(const item of specs){
  item.target=target;item.gate=gate;
 }
 function update(){for(const item of specs){if(!item.target)continue;const missing=!ready(item.kind);item.target.classList.toggle('scopePending',missing);item.gate.hidden=!missing;}}
-// Sự kiện sau khi dữ liệu được nhận/xóa, và ngay khi bấm các thẻ chế độ.
+// Refresh after data is loaded or cleared and when a mode tab is clicked.
 window.addEventListener('yolo:intergroup-updated',update);
 window.addEventListener('yolo:internal-updated',update);
 for(const id of ['matchScopeMain','matchScopeInternal','matchScopeInter']){

@@ -1,4 +1,4 @@
-/* YOLO Review Studio · 07 Chia việc: pure planner. Offline; CommonJS export for node --test. */
+/* YOLO Review Studio · 07 Assignment: pure planner with a CommonJS export for node --test. */
 (function(root, factory){
   const api=factory(); if(typeof module==='object'&&module.exports) module.exports=api;
   if(root)root.YoloAssignmentEngine=api;

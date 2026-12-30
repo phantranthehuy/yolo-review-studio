@@ -247,7 +247,7 @@ function render(){const c=completeness(),ids=c.ids;$('igOverview').replaceChildr
 
  if(IG.issues.length)$('igIssues').textContent=IG.issues.slice(-4).join(' · ');
 }
-// Giữ tất cả thao tác kiểm giữa nhóm trong khu vực đối chiếu 04, không tạo nơi upload thứ hai.
+// Keep intergroup review in section 04 so it uses the existing upload controls.
 $('matchScopeMain').addEventListener('click',()=>setScope('main'));
 $('matchScopeInter').addEventListener('click',()=>setScope('intergroup'));
 $('igImageSelect').onchange=e=>void openImage(e.target.value);

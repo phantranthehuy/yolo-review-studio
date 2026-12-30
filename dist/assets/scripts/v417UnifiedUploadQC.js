@@ -1024,7 +1024,7 @@ async function downloadQC(){
   const a=document.createElement('a');a.href=url;a.download='qc_nhan_A_sau_sua.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
  }catch(e){qcRunNotice('Không thể tạo báo cáo QC: '+e.message,'error');}
 }
-// Đóng hộp sửa dòng bằng Escape hoặc nhấp vùng ngoài.
+// Close the line editor with Escape or a click outside the dialog.
 document.addEventListener('keydown',event=>{
  if(event.key==='Escape'&&!$('qcRawEditModal').hidden){event.preventDefault();event.stopPropagation();$('qcRawEditCancel').click();}
 },true);
